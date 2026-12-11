@@ -1,0 +1,37 @@
+# Use ARTIFACT_STAGE=source to build the checked-out Kalibr sources.
+ARG ARTIFACT_STAGE=installed
+FROM kalibr:latest AS installed
+
+FROM ros:noetic-ros-core AS source
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    build-essential cmake git autoconf automake \
+    python3-catkin-tools python3-osrf-pycommon python3-dev python3-numpy \
+    libeigen3-dev libboost-all-dev libsuitesparse-dev libopencv-dev \
+    libpoco-dev libtbb-dev libblas-dev liblapack-dev libv4l-dev \
+    ros-noetic-cv-bridge ros-noetic-image-transport ros-noetic-tf \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /catkin_ws
+COPY . /catkin_ws/src/kalibr
+RUN catkin init && catkin config --extend /opt/ros/noetic --cmake-args -DCMAKE_BUILD_TYPE=Release \
+    && catkin build -j2
+
+FROM ${ARTIFACT_STAGE} AS artifacts
+FROM ros:noetic-ros-core AS worker
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    libpython3.8 python3-opencv python3-scipy python3-matplotlib python3-igraph python3-wxgtk4.0 \
+    libboost-python1.71.0 libboost-filesystem1.71.0 libboost-regex1.71.0 \
+    libboost-serialization1.71.0 libboost-thread1.71.0 \
+    libcholmod3 libspqr2 libtbb2 \
+    && rm -rf /var/lib/apt/lists/*
+# The ROS cv_bridge package declares build dependencies. Copy its runtime files.
+COPY --from=artifacts /opt/ros/noetic/lib/libcv_bridge.so /opt/ros/noetic/lib/libcv_bridge.so
+COPY --from=artifacts /opt/ros/noetic/lib/python3/dist-packages/cv_bridge /opt/ros/noetic/lib/python3/dist-packages/cv_bridge
+COPY --from=artifacts /catkin_ws/devel /catkin_ws/devel
+# Catkin's linked devel space loads Python modules from the source directory.
+COPY --from=artifacts /catkin_ws/src/kalibr /catkin_ws/src/kalibr
+ENV MPLBACKEND=Agg
+RUN printf '%s\n' '#!/bin/bash' 'set -e' 'source /catkin_ws/devel/setup.bash' \
+    'export PATH="/catkin_ws/devel/lib/kalibr:$PATH"' 'exec "$@"' > /ros_entrypoint.sh \
+    && chmod +x /ros_entrypoint.sh
+ENTRYPOINT ["/ros_entrypoint.sh"]
+CMD ["kalibr_calibrate_cameras", "--help"]
