@@ -9,7 +9,6 @@ except ImportError:
    import Queue as queue # python 2.x
 import time
 import copy
-import cv2
 
 def multicoreExtractionWrapper(detector, taskq, resultq, clearImages, noTransformation):    
     while 1:
@@ -104,7 +103,4 @@ def extractCornersFromDataset(dataset, detector, multithreading=False, numProces
     else:    
         print("\r  Extracted corners for %d images (of %d images)                              " % (len(targetObservations), numImages))
 
-    #close all opencv windows that might be open
-    cv2.destroyAllWindows()
-    
     return targetObservations

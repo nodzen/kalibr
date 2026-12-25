@@ -19,9 +19,15 @@ RUN catkin init && catkin config --extend /opt/ros/noetic --cmake-args -DCMAKE_B
 # Optional local native cache. Refuse to reuse it if the C++ or build inputs differ.
 FROM installed AS cached
 COPY . /checkout
-RUN diff -qr --no-dereference --exclude='.git' --exclude='*.py' --exclude='*.pyc' --exclude='__pycache__' \
-    --exclude='kalibr_calibrate*' --exclude='*.md' --exclude='Dockerfile*' \
-    --exclude='ros_entrypoint.sh' /checkout /catkin_ws/src/kalibr
+# Compare both trees, including added/deleted C++ files. Only the Python CLI
+# installation list changed in the kalibr package's CMakeLists.txt.
+RUN set -e; for tree in /checkout /catkin_ws/src/kalibr; do \
+      cd "$tree"; \
+      (find . -type f \( -name '*.cpp' -o -name '*.c' -o -name '*.cc' -o -name '*.h' -o -name '*.hpp' \
+        -o -name '*.hxx' -o -name '*.inl' -o -name '*.cmake' -o -name 'package.xml' -o -name 'CMakeLists.txt' \) \
+        ! -path './aslam_offline_calibration/kalibr/CMakeLists.txt' -print0 | sort -z | xargs -0 sha256sum; \
+       sed '/^catkin_install_python(/,/^)/d' aslam_offline_calibration/kalibr/CMakeLists.txt) > "$tree.native"; \
+    done; diff /checkout.native /catkin_ws/src/kalibr.native && rm -rf /catkin_ws/src/kalibr
 
 FROM ${NATIVE_STAGE} AS source
 COPY . /catkin_ws/src/kalibr
@@ -30,6 +36,7 @@ FROM ${ARTIFACT_STAGE} AS artifacts
 # Keep catkin's Python source paths and shared libraries, not headers, tests or extra tools.
 RUN cd /catkin_ws/src/kalibr && rm -rf .git && find . -type f ! -name '*.py' ! -name 'LICENSE*' ! -name 'package.xml' \
     ! -name 'kalibr_calibrate_cameras' ! -name 'kalibr_calibrate_imu_camera' -delete \
+    && find . -type f \( -path '*/test/*' -o -path '*/tests/*' \) -delete \
     && find . -type d -empty -delete \
     && cd /catkin_ws/devel && find . -path '*/lib/kalibr/kalibr_*' \
     ! -name 'kalibr_calibrate_cameras' ! -name 'kalibr_calibrate_imu_camera' -delete

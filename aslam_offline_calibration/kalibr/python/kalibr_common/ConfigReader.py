@@ -644,6 +644,11 @@ class CalibrationTargetParameters(ParametersBase):
             print("  Cols", file=dest)
             print("    Count: {0}".format(targetParams['targetCols']), file=dest)
             print("    Distance: {0} [m]".format(targetParams['colSpacingMeters']), file=dest)
+        elif targetType == 'circlegrid':
+            print("  Rows: {0}".format(targetParams['targetRows']), file=dest)
+            print("  Cols: {0}".format(targetParams['targetCols']), file=dest)
+            print("  Center spacing: {0} [m]".format(targetParams['spacingMeters']), file=dest)
+            print("  Asymmetric: {0}".format(targetParams['asymmetricGrid']), file=dest)
         elif targetType == 'aprilgrid':
             print("  Tags: ", file=dest)
             print("    Rows: {0}".format(targetParams['tagRows']), file=dest)

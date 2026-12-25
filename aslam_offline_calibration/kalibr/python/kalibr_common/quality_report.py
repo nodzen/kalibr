@@ -126,7 +126,8 @@ def imu_report(calibrator, result, args):
         model = cfg.getIntrinsics()[0] + '-' + cfg.getDistortion()[0]
         cam = add_camera(report, i, model, cfg.getResolution(), camera.dataset, camera.allReprojectionErrors)
         transform = chain.getResultTrafoImuToCam(i)
-        cam.update(T_ci=transform.T().tolist(), T_ic=transform.inverse().T().tolist(),
+        cam.update(corner_sigma_px=float(camera.cornerUncertainty),
+                   T_ci=transform.T().tolist(), T_ic=transform.inverse().T().tolist(),
                    shift_s=None if args.no_time else float(chain.getResultTimeShift(i)),
                    period_s=None if args.perform_synchronization else frame_period(camera.dataset.header_times_ns))
         if cam['shift_s'] is None or cam['period_s'] is None:

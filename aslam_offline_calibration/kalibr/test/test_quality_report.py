@@ -16,7 +16,7 @@ def error(x, weight=4):
 
 
 def fixture():
-    camera = Obj(camConfig=Obj(getResolution=lambda: [640, 480], getIntrinsics=lambda: ('pinhole', []),
+    camera = Obj(cornerUncertainty=0.75, camConfig=Obj(getResolution=lambda: [640, 480], getIntrinsics=lambda: ('pinhole', []),
                                getDistortion=lambda: ('radtan', [])),
                  dataset=Obj(numImages=lambda: 3, header_times_ns=[0, 33000000, 66000000]),
                  allReprojectionErrors=[[error(0.321, 1)], [error(-0.321, 1)]])
@@ -46,6 +46,7 @@ class ReportTest(unittest.TestCase):
         cal, result, args = fixture()
         report = qr.imu_report(cal, result, args)
         cam = report['cameras'][0]
+        self.assertEqual(cam['corner_sigma_px'], 0.75)
         self.assertEqual(cam['period_s'], 0.033)
         self.assertEqual(cam['shift_s'], -0.008186)
         self.assertTrue(report['gravity']['fixed'])

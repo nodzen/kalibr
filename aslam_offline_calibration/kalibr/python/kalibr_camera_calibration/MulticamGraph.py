@@ -121,8 +121,7 @@ class MulticamCalibrationGraph(object):
             sm.logError("The cameras are not connected through mutual target observations! " 
                         "Please provide another dataset...")
             
-            self.plotGraph()
-            sys.exit(0)
+            sys.exit(1)
         
         #################################################################
         ## STEP 1: get baseline initial guesses by calibrating good 
@@ -282,58 +281,3 @@ class MulticamCalibrationGraph(object):
         obs_B = [self.obs_db.observations[camB_nr][idx] for idx in obs_idx_B]
 
         return obs_A, obs_B
-         
-#############################################################
-## PLOTTING AND PRINTING
-#############################################################            
-    def plotGraph(self, noShow=False):        
-        layout = self.G.layout("kk")
-        
-        #plot the optimal baselines for pair calibration
-        try:
-            edgewidth=[]
-            for edge_idx, edge in enumerate(self.G.es):
-                if edge_idx in self.optimal_baseline_edges:
-                    edgewidth.append(10)
-                else:
-                    edgewidth.append(2)
-        except AttributeError:
-            edgewidth = 2
-        
-        if not noShow:
-            target = None
-        else:
-            target = "/tmp/graph.png"
-
-        plot = igraph.plot(self.G, 
-                           layout=layout, 
-                           rescale=False, 
-                           add=False,
-                           target=target,
-                           vertex_size=50,
-                           edge_label=self.G.es["weight"],
-                           edge_width=edgewidth,
-                           margin = 50)
-        
-        if not noShow:
-            return plot
-        else:
-            return target
-
-    def plotGraphPylab(self, fno=0, noShow=True, clearFigure=True, title=""):
-        import pylab as pl
-        from PIL import Image
-        target = self.plotGraph(noShow=True)
-        
-        #create figure
-        f = pl.figure(fno)
-        if clearFigure:    
-            f.clf()
-        f.suptitle(title)
-        
-        img = Image.open(target)
-        pl.imshow(np.array(img))
-        pl.axis('off')
-        
-        if not noShow:
-            pl.show()

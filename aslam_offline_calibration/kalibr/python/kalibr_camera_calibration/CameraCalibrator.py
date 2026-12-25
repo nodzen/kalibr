@@ -8,7 +8,6 @@ import aslam_backend as aopt
 import incremental_calibration as ic
 import kalibr_camera_calibration as kcc
 
-import cv2
 import numpy as np
 import math
 import gc
@@ -25,7 +24,7 @@ class OptimizationDiverged(Exception):
     pass
 
 class CameraGeometry(object):
-    def __init__(self, cameraModel, targetConfig, dataset, geometry=None, verbose=False):
+    def __init__(self, cameraModel, targetConfig, dataset, geometry=None):
         self.dataset = dataset
         
         self.model = cameraModel
@@ -41,7 +40,7 @@ class CameraGeometry(object):
         self.isGeometryInitialized = False
 
         #create target detector
-        self.ctarget = TargetDetector(targetConfig, self.geometry, showCorners=verbose)
+        self.ctarget = TargetDetector(targetConfig, self.geometry)
 
     def setDvActiveStatus(self, projectionActive, distortionActive, shutterActice):
         self.dv.projectionDesignVariable().setActive(projectionActive)
@@ -70,7 +69,7 @@ class CameraGeometry(object):
         return success
 
 class TargetDetector(object):
-    def __init__(self, targetConfig, cameraGeometry, showCorners=False, showReproj=False, showOneStep=False):
+    def __init__(self, targetConfig, cameraGeometry):
         self.targetConfig = targetConfig
         
         #initialize the calibration target
@@ -84,7 +83,6 @@ class TargetDetector(object):
             options.useAdaptiveThreshold = True        
             options.performFastCheck = False
             options.windowWidth = 5            
-            options.showExtractionVideo = showCorners
             
             self.grid = acv.GridCalibrationTargetCheckerboard(targetParams['targetRows'], 
                                                               targetParams['targetCols'], 
@@ -93,7 +91,6 @@ class TargetDetector(object):
                                                               options)
         elif targetType == 'circlegrid':
             options = acv.CirclegridOptions()
-            options.showExtractionVideo = showCorners
             options.useAsymmetricCirclegrid = targetParams['asymmetricGrid']
             
             self.grid = acv.GridCalibrationTargetCirclegrid(targetParams['targetRows'],
@@ -105,7 +102,6 @@ class TargetDetector(object):
             options = acv_april.AprilgridOptions()
             #enforce more than one row --> pnp solution can be bad if all points are almost on a line...
             options.minTagsForValidObs = int( np.max( [targetParams['tagRows'], targetParams['tagCols']] ) + 1 )
-            options.showExtractionVideo = showCorners
             
             self.grid = acv_april.GridCalibrationTargetAprilgrid(targetParams['tagRows'], 
                                                                  targetParams['tagCols'], 
@@ -116,8 +112,6 @@ class TargetDetector(object):
             RuntimeError('Unknown calibration target type!')
 
         options = acv.GridDetectorOptions() 
-        options.imageStepping = showOneStep
-        options.plotCornerReprojection = showReproj
         options.filterCornerOutliers = False
         
         self.detector = acv.GridDetector(cameraGeometry, self.grid, options)
@@ -245,7 +239,7 @@ def removeCornersFromBatch(batch, camId_cornerIdList_tuples, useBlakeZissermanMe
     return new_problem
         
 class CameraCalibration(object):
-    def __init__(self, cameras, baseline_guesses, estimateLandmarks=False, verbose=False, useBlakeZissermanMest=True):
+    def __init__(self, cameras, baseline_guesses, estimateLandmarks=False, useBlakeZissermanMest=True):
         self.cameras = cameras
         self.useBlakeZissermanMest = useBlakeZissermanMest
         #create the incremental estimator

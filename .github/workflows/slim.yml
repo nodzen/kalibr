@@ -1,0 +1,14 @@
+name: Slim ROS1 Noetic
+on:
+  pull_request:
+    branches: [slim]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  worker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f Dockerfile.worker -t kalibr-worker:json .
+      - run: docker run --rm -v "$PWD:/source:ro" kalibr-worker:json python3 /source/aslam_offline_calibration/kalibr/test/test_quality_report.py

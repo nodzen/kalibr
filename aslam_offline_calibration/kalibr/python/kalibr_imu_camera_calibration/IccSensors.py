@@ -10,7 +10,6 @@ import kalibr_errorterms as ket
 from . import IccCalibrator as ic
 from .IccCalibrator import *
 
-import cv2
 import sys
 import math
 import numpy as np
@@ -38,9 +37,7 @@ def initImuBagDataset(bagfile, topic, from_to=None, perform_synchronization=Fals
 
 #mono camera
 class IccCamera():
-    def __init__(self, camConfig, targetConfig, dataset, reprojectionSigma=1.0, showCorners=True, \
-                 showReproj=True, showOneStep=False):
-        
+    def __init__(self, camConfig, targetConfig, dataset, reprojectionSigma=1.0):
         #store the configuration
         self.dataset = dataset
         self.camConfig = camConfig
@@ -59,14 +56,13 @@ class IccCamera():
         self.camera = kc.AslamCamera.fromParameters( camConfig )
         
         #extract corners
-        self.setupCalibrationTarget( targetConfig, showExtraction=showCorners, showReproj=showReproj, imageStepping=showOneStep )
-        multithreading = not (showCorners or showReproj or showOneStep)
-        self.targetObservations = kc.extractCornersFromDataset(self.dataset, self.detector, multithreading=multithreading)
-        
+        self.setupCalibrationTarget(targetConfig)
+        self.targetObservations = kc.extractCornersFromDataset(self.dataset, self.detector, multithreading=True)
+
         #an estimate of the gravity in the world coordinate frame  
         self.gravity_w = np.array([9.80655, 0., 0.])
         
-    def setupCalibrationTarget(self, targetConfig, showExtraction=False, showReproj=False, imageStepping=False):
+    def setupCalibrationTarget(self, targetConfig):
         
         #load the calibration target configuration
         targetParams = targetConfig.getTargetParams()
@@ -79,7 +75,6 @@ class IccCamera():
             options.useAdaptiveThreshold = True        
             options.performFastCheck = False
             options.windowWidth = 5
-            options.showExtractionVideo = showExtraction
             grid = acv.GridCalibrationTargetCheckerboard(targetParams['targetRows'], 
                                                             targetParams['targetCols'], 
                                                             targetParams['rowSpacingMeters'], 
@@ -87,7 +82,6 @@ class IccCamera():
                                                             options)
         elif targetType == 'circlegrid':
             options = acv.CirclegridOptions()
-            options.showExtractionVideo = showExtraction
             options.useAsymmetricCirclegrid = targetParams['asymmetricGrid']
             grid = acv.GridCalibrationTargetCirclegrid(targetParams['targetRows'],
                                                           targetParams['targetCols'], 
@@ -95,7 +89,6 @@ class IccCamera():
                                                           options)
         elif targetType == 'aprilgrid':
             options = acv_april.AprilgridOptions() 
-            options.showExtractionVideo = showExtraction
             options.minTagsForValidObs = int( np.max( [targetParams['tagRows'], targetParams['tagCols']] ) + 1 )
             
             grid = acv_april.GridCalibrationTargetAprilgrid(targetParams['tagRows'],
@@ -107,8 +100,6 @@ class IccCamera():
             raise RuntimeError( "Unknown calibration target." )
                           
         options = acv.GridDetectorOptions() 
-        options.imageStepping = imageStepping
-        options.plotCornerReprojection = showReproj
         options.filterCornerOutliers = True
         #options.filterCornerSigmaThreshold = 2.0
         #options.filterCornerMinReprojError = 0.2
@@ -220,7 +211,6 @@ class IccCamera():
         poseSpline = self.initPoseSplineFromCamera( timeOffsetPadding=0.0 )
         
         #predict time shift prior 
-        t=[]
         omega_measured_norm = []
         omega_predicted_norm = []
         
@@ -233,9 +223,8 @@ class IccCamera():
                 omega_predicted = aopt.EuclideanExpression( np.matrix( poseSpline.angularVelocityBodyFrame( tk ) ).transpose() )
 
                 #calc norm
-                t = np.hstack( (t, tk) )
-                omega_measured_norm = np.hstack( (omega_measured_norm, np.linalg.norm( omega_measured ) ))
-                omega_predicted_norm = np.hstack( (omega_predicted_norm, np.linalg.norm( omega_predicted.toEuclidean() )) )
+                omega_measured_norm.append(np.linalg.norm(omega_measured))
+                omega_predicted_norm.append(np.linalg.norm(omega_predicted.toEuclidean()))
         
         if len(omega_predicted_norm) == 0 or len(omega_measured_norm) == 0:
             sm.logFatal("The time ranges of the camera and IMU do not overlap. "\
@@ -251,18 +240,7 @@ class IccCamera():
         dT = np.mean(np.diff( times ))
         shift = -discrete_shift*dT
         
-        #Create plots
         if verbose:
-            import pylab as pl
-            pl.plot(t, omega_measured_norm, label="measured_raw")
-            pl.plot(t, omega_predicted_norm, label="predicted")
-            pl.plot(t-shift, omega_measured_norm, label="measured_corrected")
-            pl.legend()
-            pl.title("Time shift prior camera-imu estimation")
-            pl.figure()
-            pl.plot(corr)
-            pl.title("Cross-correlation ||omega_predicted||, ||omega_measured||")
-            pl.show()
             sm.logDebug("discrete time shift: {0}".format(discrete_shift))
             sm.logDebug("cont. time shift: {0}".format(shift))
             sm.logDebug("dT: {0}".format(dT))
@@ -423,15 +401,8 @@ class IccCameraChain():
                                            parsed.bag_from_to, parsed.bag_freq, parsed.perform_synchronization)
             
             #create the camera
-            self.camList.append( IccCamera( camConfig, 
-                                            targetConfig, 
-                                            dataset, 
-                                            #Ultimately, this should come from the camera yaml.
-                                            reprojectionSigma=parsed.reprojection_sigma, 
-                                            showCorners=parsed.showextraction,
-                                            showReproj=parsed.showextraction, 
-                                            showOneStep=parsed.extractionstepping) )  
-                
+            self.camList.append(IccCamera(camConfig, targetConfig, dataset, parsed.reprojection_sigma))
+
         self.chainConfig = chainConfig
         
         #find and store time between first and last image over all cameras
