@@ -1,6 +1,5 @@
 from __future__ import print_function #handle print in 2.x python
 import sm
-from sm import PlotCollection
 from kalibr_common import ConfigReader as cr
 import aslam_cv as acv
 import aslam_cameras_april as acv_april
@@ -9,11 +8,8 @@ import aslam_backend as aopt
 import incremental_calibration as ic
 import kalibr_camera_calibration as kcc
 
-from matplotlib.backends.backend_pdf import PdfPages
-import mpl_toolkits.mplot3d.axes3d as p3
 import cv2
 import numpy as np
-import pylab as pl
 import math
 import gc
 import sys

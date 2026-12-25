@@ -3,7 +3,6 @@ import cv2
 import rosbag
 import os
 import numpy as np
-import pylab as pl
 import aslam_cv as acv
 import sm
 
@@ -70,12 +69,13 @@ class BagImageDatasetReader(object):
     timestamps = list()
     for idx in self.indices:
       topic, data, stamp = self.bag._read_message(self.index[idx].position)
-      timestamp = data.header.stamp.secs * 1e9 + data.header.stamp.nsecs
+      timestamp = data.header.stamp.to_nsec()
       timestamps.append(timestamp)
       if self.perform_synchronization:
         self.timestamp_corrector.correctTimestamp(data.header.stamp.to_sec(),
                                                   stamp.to_sec())
 
+    self.header_times_ns = timestamps
     sorted_tuples = sorted(zip(timestamps, indices))
     sorted_indices = [tuple_value[1] for tuple_value in sorted_tuples]
     return sorted_indices

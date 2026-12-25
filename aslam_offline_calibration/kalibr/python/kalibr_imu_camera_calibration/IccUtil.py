@@ -1,15 +1,10 @@
 from __future__ import print_function #handle print in 2.x python
-from sm import PlotCollection
-from . import IccPlots as plots
 import sm
 import numpy as np
-import pylab as pl
 import sys
 import subprocess
 import yaml
 import time
-from matplotlib.backends.backend_pdf import PdfPages
-import mpl_toolkits.mplot3d.axes3d as p3
 import io
 try:
     # Python 2
@@ -17,19 +12,20 @@ try:
 except ImportError:
     # Python 3
     from io import StringIO
-import matplotlib.patches as patches
 
 # make numpy print prettier
 np.set_printoptions(suppress=True)
 
 
 def plotTrajectory(cself, fno=1, clearFigure=True, title=""):
+    import pylab as pl
     f = pl.figure(fno)
     if clearFigure:
         f.clf()
     f.suptitle(title)
 
     size = 0.05
+    import mpl_toolkits.mplot3d  # register 3D projection with older matplotlib
     a3d = f.add_subplot(111, projection='3d')
 
     # get times we will evaulate at (fixed frequency)
@@ -150,6 +146,11 @@ def printBaselines(self):
 
 
 def generateReport(cself, filename="report.pdf", showOnScreen=True):
+    from sm import PlotCollection
+    from matplotlib.backends.backend_pdf import PdfPages
+    import matplotlib.patches as patches
+    from . import IccPlots as plots
+    import pylab as pl
     figs = list()
     plotter = PlotCollection.PlotCollection("Calibration report")
     offset = 3010

@@ -1,3 +1,7 @@
+## Kalibr slim · ROS1 Noetic
+
+[Сборка образа, запуск двух CLI и схема report.json](REPORT.md) · [Веб-отчёты](https://github.com/nodzen/uav-calibration-server/tree/slim)
+
 ![Kalibr](https://raw.githubusercontent.com/wiki/ethz-asl/kalibr/images/kalibr_small.png)
 
 [![ROS1 Ubuntu 20.04](https://github.com/ethz-asl/kalibr/actions/workflows/docker_2004_build.yaml/badge.svg)](https://github.com/ethz-asl/kalibr/actions/workflows/docker_2004_build.yaml)

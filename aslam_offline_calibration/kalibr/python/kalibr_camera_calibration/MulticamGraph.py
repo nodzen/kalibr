@@ -8,11 +8,6 @@ import collections
 import igraph
 import itertools
 import sys
-import pylab as pl
-try:
-    from PIL import Image # Modern
-except ImportError:
-    import Image # Old import (backward compatibility)
 import time
 
 # make numpy print prettier
@@ -326,6 +321,8 @@ class MulticamCalibrationGraph(object):
             return target
 
     def plotGraphPylab(self, fno=0, noShow=True, clearFigure=True, title=""):
+        import pylab as pl
+        from PIL import Image
         target = self.plotGraph(noShow=True)
         
         #create figure

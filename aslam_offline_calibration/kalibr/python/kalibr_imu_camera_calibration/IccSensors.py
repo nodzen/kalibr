@@ -14,7 +14,6 @@ import cv2
 import sys
 import math
 import numpy as np
-import pylab as pl
 import scipy.optimize
 
 
@@ -254,6 +253,7 @@ class IccCamera():
         
         #Create plots
         if verbose:
+            import pylab as pl
             pl.plot(t, omega_measured_norm, label="measured_raw")
             pl.plot(t, omega_predicted_norm, label="predicted")
             pl.plot(t-shift, omega_measured_norm, label="measured_corrected")

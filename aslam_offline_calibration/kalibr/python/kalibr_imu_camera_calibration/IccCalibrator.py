@@ -33,6 +33,7 @@ class IccCalibrator(object):
         addSplineDesignVariables(problem, self.poseDv)
 
         # Add the calibration target orientation design variable. (expressed as gravity vector in target frame)
+        self.estimateGravityLength = estimateGravityLength
         if estimateGravityLength:
             self.gravityDv = aopt.EuclideanPointDv( initialGravityEstimate )
         else:
@@ -166,24 +167,20 @@ class IccCalibrator(object):
         self.optimizer = aopt.Optimizer2(options)
         self.optimizer.setProblem(self.problem)
 
-        optimizationFailed=False
         try:
             retval = self.optimizer.optimize()
             if retval.linearSolverFailure:
-                optimizationFailed = True
+                raise RuntimeError("Linear solver failed")
         except Exception as e:
             sm.logError(str(e))
-            optimizationFailed = True
-
-        if optimizationFailed:
-            sm.logError("Optimization failed!")
-            raise RuntimeError("Optimization failed!")
+            raise
         
         #free some memory
         del self.optimizer
         gc.collect()
         if recoverCov:
             self.recoverCovariance()
+        return retval
         
 
     def recoverCovariance(self):

@@ -4,18 +4,17 @@ import rosbag
 import cv_bridge
 
 import sm
-from sm import PlotCollection
 import aslam_cv as acv
 import aslam_cameras_april as acv_april
 import aslam_cv_backend as acvb
 import kalibr_common as kc
+from kalibr_common import quality_report
 import kalibr_camera_calibration as kcc
 
 import cv2
 import os
 import numpy as np
 import multiprocessing
-import pylab as pl
 import argparse
 import sys
 import random
@@ -109,6 +108,8 @@ def parseArgs():
     outputSettings.add_argument('--verbose', action='store_true', dest='verbose', help='Enable (really) verbose output (disables plots)')
     outputSettings.add_argument('--show-extraction', action='store_true', dest='showextraction', help='Show the calibration target extraction. (disables plots)')
     outputSettings.add_argument('--plot', action='store_true', dest='plot', help='Plot during calibration (this could be slow).')
+    outputSettings.add_argument('--report-json', metavar='PATH', help='Write numerical calibration report')
+    outputSettings.add_argument('--no-pdf', action='store_true', help='Skip PDF generation and report window')
     outputSettings.add_argument('--dont-show-report', action='store_true', dest='dontShowReport', help='Do not show the report on screen after calibration.')
     outputSettings.add_argument('--export-poses', action='store_true', dest='exportPoses', help='Export the optimized poses into a CSV (time_ns, position, quaterion)')
 
@@ -204,7 +205,8 @@ def main():
     if not graph.isGraphConnected():
         obsdb.printTable()
         print("Cameras are not connected through mutual observations, please check the dataset. Maybe adjust the approx. sync. tolerance.")
-        graph.plotGraph()
+        if not parsed.no_pdf:
+            graph.plotGraph()
         sys.exit(-1)
        
     #loop to restart the optimization
@@ -220,7 +222,7 @@ def main():
             else:
                 baseline_guesses=[]
                 
-            if parsed.verbose and len(cameraList)>1:
+            if parsed.verbose and not parsed.no_pdf and len(cameraList)>1:
                 graph.plotGraph()
 
             for baseline_idx, baseline in enumerate(baseline_guesses):
@@ -292,6 +294,8 @@ def main():
                 
                 #plot added views
                 if success and doPlot:
+                    import pylab as pl
+                    from sm import PlotCollection
                     recent_view = calibrator.views[-1]
                     cams_in_view = [obs_tuple[0] for obs_tuple in recent_view.rig_observations]
                     plotter = PlotCollection.PlotCollection("Added view (stamp: {0})".format(timestamp))
@@ -361,6 +365,7 @@ def main():
                                 for cam_id, obs in calibrator.views[batch_id].rig_observations:
                                     if cam_id==cidx:
                                         gridobs = obs
+                                import pylab as pl
                                 fig=pl.figure(view_id*100+batch_id+cidx)                                
                                 kcc.plotCornersAndReprojection(gridobs, reprojs[batch_id], cornerlist=cornerRemovalList, 
                                                                fno=fig.number, clearFigure=True, plotImage=True,
@@ -377,6 +382,9 @@ def main():
                             calibrator.estimator.removeBatch( calibrator.views[batch_id] )
                             calibrator.views[batch_id] = new_batch
                             rval = calibrator.estimator.addBatch( new_batch, False )
+                            calibrator.estimator_return_value = rval
+                            if rval.numIterations >= optimizerOptions.maxIterations:
+                                raise kcc.OptimizationDiverged
                             
                             #queue the batch for removal if the corrected batch was rejected
                             if not rval.batchAccepted:
@@ -388,6 +396,9 @@ def main():
                         if len(batches_to_check)>1:
                             progress_filter.sample()
                             
+            report_ok = not parsed.report_json or quality_report.export(
+                parsed.report_json, quality_report.camera_report, calibrator, parsed.models)
+
             #final output
             print("")
             print("")
@@ -402,7 +413,8 @@ def main():
             kcc.printParameters(calibrator)
             print("")
             
-            if parsed.verbose and len(calibrator.baselines)>1:
+            if parsed.verbose and not parsed.no_pdf and len(calibrator.baselines)>1:
+                import pylab as pl
                 f=pl.figure(100006)
                 kcc.plotCameraRig(calibrator.baselines, fno=f.number, clearFigure=False)
                 pl.show()
@@ -419,17 +431,18 @@ def main():
             kcc.saveResultTxt(calibrator, filename=resultFileTxt)
             print("  Detailed results written to file: {0}".format(resultFileTxt))
             
-            #generate report
-            print("")
-            print("Generating result report...")
-            reportFile = bagtag + "-report-cam.pdf"
-            G=None; 
-            if numCams>1: 
-                G=graph
-            kcc.generateReport(calibrator, reportFile, showOnScreen=not parsed.dontShowReport, graph=G, removedOutlierCorners=removedOutlierCorners);
-            print("  Report written to {0}".format(reportFile))
-            print("")
-            
+            if not report_ok:
+                raise RuntimeError("Cannot export JSON report")
+            if not parsed.no_pdf:
+                #generate report
+                print("")
+                print("Generating result report...")
+                reportFile = bagtag + "-report-cam.pdf"
+                kcc.generateReport(calibrator, reportFile, showOnScreen=not parsed.dontShowReport,
+                                   graph=graph if numCams > 1 else None, removedOutlierCorners=removedOutlierCorners)
+                print("  Report written to {0}".format(reportFile))
+                print("")
+
             #generate trajectory file
             if parsed.exportPoses:
                 print("Exporting poses...")
@@ -444,7 +457,9 @@ def main():
             
             if restartAttempts==0:
                 sm.logError("Max. attemps reached... Giving up...")
-                break
+                if parsed.report_json:
+                    quality_report.failure(parsed.report_json, "camera", "OptimizationDiverged: 3 attempts", optimizerOptions.maxIterations)
+                raise
             else:
                 sm.logWarn("Restarting for a new attempt...")    
                 

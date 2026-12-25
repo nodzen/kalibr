@@ -1,6 +1,5 @@
 from __future__ import print_function #handle print in 2.x python
 import sm
-from sm import PlotCollection
 from kalibr_common import ConfigReader as cr
 import aslam_cv as acv
 import aslam_cameras_april as acv_april
@@ -9,7 +8,6 @@ import aslam_backend as aopt
 import incremental_calibration as ic
 import kalibr_camera_calibration as kcc
 
-from matplotlib.backends.backend_pdf import PdfPages
 import io
 try:
     # Python 2
@@ -17,11 +15,8 @@ try:
 except ImportError:
     # Python 3
     from io import StringIO
-import matplotlib.patches as patches
-import mpl_toolkits.mplot3d.axes3d as p3
 import cv2
 import numpy as np
-import pylab as pl
 import math
 import gc
 import sys
@@ -174,6 +169,7 @@ def getAllPointStatistics(cself, cam_id):
     return stats
 
 def plotPolarError(cself, cam_id, fno=1, clearFigure=True, stats=None, noShow=False, title=""):
+    import pylab as pl
     if stats is None:
         stats = getAllPointStatistics(cself, cam_id)
     angleError = np.array([ [ np.degrees(s.polarAngle), math.sqrt(s.squaredError)] for s in stats ])
@@ -200,6 +196,7 @@ def plotPolarError(cself, cam_id, fno=1, clearFigure=True, stats=None, noShow=Fa
         pl.show()
 
 def plotAzumithalError(cself, cam_id, fno=1, clearFigure=True, stats=None, noShow=False, title=""):
+    import pylab as pl
     if stats is None:
         stats = getAllPointStatistics(cself, cam_id)
     angleError = np.array([ [ np.degrees(s.azumithalAngle), math.sqrt(s.squaredError)] for s in stats ])
@@ -225,6 +222,7 @@ def plotAzumithalError(cself, cam_id, fno=1, clearFigure=True, stats=None, noSho
         pl.show()
 
 def plotAllReprojectionErrors(cself, cam_id, fno=1, noShow=False, clearFigure=True, title=""):
+    import pylab as pl
     # left: observations and projecitons
     # right: scatterplot of reprojection errors
     all_corners, reprojections, rerrs_xy = getReprojectionErrors(cself, cam_id)
@@ -270,6 +268,7 @@ def plotAllReprojectionErrors(cself, cam_id, fno=1, noShow=False, clearFigure=Tr
         pl.show()
 
 def plotCornersAndReprojection(gridobs, reprojs, fno=1, cornerlist=None, clearFigure=True, plotImage=True, color=None, title=""):
+    import pylab as pl
     #create figure
     f = pl.figure(fno)
     if clearFigure:    
@@ -381,6 +380,7 @@ def saveChainParametersYaml(cself, resultFile, graph):
 
 
 def plotOutlierCorners(cself, removedOutlierCorners, fno=1, clearFigure=True, title=""):
+    import pylab as pl
     #create figure
     f = pl.figure(fno)
     if clearFigure:    
@@ -412,6 +412,10 @@ def plotOutlierCorners(cself, removedOutlierCorners, fno=1, clearFigure=True, ti
         
 
 def generateReport(cself, filename="report.pdf", showOnScreen=True, graph=None, removedOutlierCorners=None):
+    from sm import PlotCollection
+    from matplotlib.backends.backend_pdf import PdfPages
+    import matplotlib.patches as patches
+    import pylab as pl
     
     #plotter
     figs = list()
@@ -515,6 +519,7 @@ def generateReport(cself, filename="report.pdf", showOnScreen=True, graph=None, 
         plotter.show()  
     
 def plotCorners(gridobs, fno=1, cornerlist=None, clearFigure=True, plotImage=True, color=None, subplot=0):
+    import pylab as pl
     if color is None:
         color = [0,1,1,0.3];
     f = pl.figure(fno)
@@ -547,12 +552,14 @@ def plotCorners(gridobs, fno=1, cornerlist=None, clearFigure=True, plotImage=Tru
 
 
 def plotTrajectory(cself, fno=1, clearFigure=True, title=""):
+    import pylab as pl
     f = pl.figure(fno)
     if clearFigure:
         f.clf()
     f.suptitle(title)
 
     size = 0.05
+    import mpl_toolkits.mplot3d  # register 3D projection with older matplotlib
     a3d = f.add_subplot(111, projection='3d')
     
     #get the list of camera poses from our problem
@@ -579,6 +586,7 @@ def plotTrajectory(cself, fno=1, clearFigure=True, title=""):
     a3d.auto_scale_xyz([traj_min[0]-size, traj_max[0]+size], [traj_min[1]-size, traj_max[1]+size], [traj_min[2]-size, traj_max[2]+size])
 
 def plotCameraRig(baselines, fno=1, clearFigure=True, title=""):
+    import pylab as pl
     f = pl.figure(fno)
     if clearFigure:
         f.clf()
@@ -603,6 +611,7 @@ def plotCameraRig(baselines, fno=1, clearFigure=True, title=""):
     size=0.5*np.min(sizes)
     
     #plot each frame in coordinates of first camera
+    import mpl_toolkits.mplot3d  # register 3D projection with older matplotlib
     a3d = f.add_subplot(111, projection='3d')
     for i, camera_frame in enumerate(camera_frames):
         sm.plotCoordinateFrame(a3d, camera_frame.T(), size=size, name="cam{0}".format(i))
